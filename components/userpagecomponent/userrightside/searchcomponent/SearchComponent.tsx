@@ -1,5 +1,5 @@
 "use client"
-import { useUserSearch } from "@/contexts/searchcontext/userSearchContext"
+import { useSearchData, useUserSearch } from "@/contexts/searchcontext/userSearchContext"
 import { useRouter } from "next/navigation"
 import SearchProject from "./SearchProject"
 import SearchTask from "./SearchTask"
@@ -9,7 +9,8 @@ import SearchBarLoader from "./SearchBarLoader"
 
 export default function SearchComponent() {
 
-    const { openSearchModal, setOpenSearchModal, searchData, searchInput, setSearchInput, userSearchLoader } = useUserSearch()
+    const { openSearchModal, setOpenSearchModal } = useUserSearch()
+    const { searchData, userSearchLoader, searchInput, setSearchInput } = useSearchData()
     const router = useRouter()
     function handleClick(id: string) {
         const query = searchInput.trim()

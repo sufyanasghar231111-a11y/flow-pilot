@@ -29,6 +29,11 @@ model User {
   byAdmin            TeamMember[]    @relation("admin")
   userNotification   Notification[]  @relation("userNotification")   
   adminNotification  Notification[]  @relation("adminNotification")
+  senders            ChatNotification[] @relation("senders")
+  receivers          ChatNotification[] @relation("receivers")
+  conversationMember ConversationMember[]
+  messageRead        MessageRead[]
+  message            Message[]     
 }
 
 
@@ -46,6 +51,7 @@ model TeamMember {
   projectmembers    ProjectMember[]
   assignedTask      Task[]             @relation("AssignedTask")
   member            EventMember[]
+  conversation      Conversation[] 
 
   @@unique([userId, adminId])
 }
@@ -77,6 +83,7 @@ model Project {
   tasks          Task[]
   notification   Notification[]
   searchEmbedding  SearchEmbedding?
+  conversation   Conversation[]  
   @@index([adminId])
 }
 
@@ -193,6 +200,91 @@ model SearchEmbedding {
 
 }
 
+model Conversation {
+  id                 String             @id @default(cuid())
+  participantsType   ConversationType   @default(DIRECT)
+  conversationScope  ConversationScope  
+
+  projectId          String?
+  teamId             String?
+
+  project            Project?            @relation(fields:[projectId], references:[id])
+  team               TeamMember?         @relation(fields:[teamId], references:[id])
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  conversationMember ConversationMember[]
+  chatNotification   ChatNotification[]
+  message            Message[]
+}
+
+model ConversationMember {
+  id               String          @id @default(cuid())
+
+  conversationId   String       
+  userId           String
+
+  conversation     Conversation    @relation(fields:[conversationId], references:[id])
+  user             User            @relation(fields:[userId], references:[id])
+  joinedAt         DateTime        @default(now())
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+
+}
+
+
+model  Message {
+  id               String          @id @default(cuid())
+  content          String          
+  
+  conversationId   String
+  senderId         String
+  
+  conversation     Conversation    @relation(fields:[conversationId], references:[id])
+  sender           User            @relation(fields:[senderId], references:[id])
+
+  createdAt        DateTime        @default(now())
+
+  messageRead      MessageRead[]
+  chatNotification   ChatNotification[]
+
+  @@index([conversationId, createdAt])
+}
+
+model MessageRead {
+  id               String          @id @default(cuid())
+  messageId        String
+  userId           String
+  readAt           DateTime        @default(now())
+
+  message          Message         @relation(fields:[messageId], references:[id])
+  user             User            @relation(fields:[userId], references:[id])
+
+  @@unique([messageId, userId])
+
+  @@index([userId, messageId])
+
+}
+
+model ChatNotification {
+  id               String          @id @default(cuid())
+  senderId         String
+  receiverId       String
+  conversationId   String
+  messageId        String
+
+  createdAt        DateTime        @default(now())
+  isRead           Boolean         @default(false)
+
+  sender           User            @relation("senders", fields:[senderId], references:[id])
+  receiver         User            @relation("receivers", fields:[receiverId], references:[id])
+  conversation     Conversation    @relation(fields:[conversationId], references:[id])
+  message          Message         @relation(fields:[messageId], references:[id])
+
+  @@index([receiverId, isRead])
+}
+
 
 enum Role {
   USER
@@ -241,4 +333,15 @@ enum NotificationType {
   EVENT_UPDATED
   EVENT_CANCELLED
   EVENT_REMINDER
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ConversationScope {
+  PROJECT
+  TEAM
+  PERSONAL
 }

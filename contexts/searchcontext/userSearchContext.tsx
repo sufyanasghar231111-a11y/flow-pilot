@@ -1,5 +1,5 @@
 "use client"
-import React, { createContext, ReactNode, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth, useLogin } from "../authContext/AuthContext";
 import { tryCatch } from "@/utils/tryCatch";
 import { userSearchApi } from "@/services/Frontend/userApi";
@@ -17,18 +17,22 @@ export type SearchData =
     | (TaskState & { types: 'task', id: TaskState['id'] })
 
 type SearchProvider = {
-    searchData: SearchData[]
-    searchInput: string
-    setSearchInput: React.Dispatch<React.SetStateAction<string>>
     openSearchModal: boolean
     setOpenSearchModal: React.Dispatch<React.SetStateAction<boolean>>
     searchPage: number;
     setSearchData: React.Dispatch<React.SetStateAction<SearchData[]>>
+
+}
+
+type SearchDataType = {
+    searchData: SearchData[];
     userSearchLoader: boolean;
-    
+    searchInput: string
+    setSearchInput: React.Dispatch<React.SetStateAction<string>>
 }
 
 export const userSearchProvider = createContext<SearchProvider | null>(null)
+export const searchDataProvider = createContext<SearchDataType | null>(null)
 export default function UserSearchContext({ children }: { children: ReactNode }) {
 
     const { authReady } = useLogin()
@@ -91,10 +95,20 @@ export default function UserSearchContext({ children }: { children: ReactNode })
 
     }, [authReady, debounce, searchInput, searchPage, user?.role])
 
+    const searchDataValue = useMemo(() => ({
+        searchData, userSearchLoader, searchInput, setSearchInput
+    }), [searchData, searchInput, userSearchLoader])
+
+    const userSearch = useMemo(() => ({
+         openSearchModal, setOpenSearchModal, searchPage, setSearchData
+    }), [openSearchModal, searchPage])
+
     return (
-        <userSearchProvider.Provider value={{ searchData, searchInput, setSearchInput, openSearchModal, setOpenSearchModal, searchPage, setSearchData, userSearchLoader }}>
-            {children}
-        </userSearchProvider.Provider>
+        <searchDataProvider.Provider value={searchDataValue}>
+            <userSearchProvider.Provider value={userSearch}>
+                {children}
+            </userSearchProvider.Provider>
+        </searchDataProvider.Provider>
     )
 }
 
@@ -103,6 +117,16 @@ export const useUserSearch = () => {
 
     if (!context) {
         throw new Error(`userSearchProvider is must inside useUser`)
+    }
+
+    return context
+}
+
+export const useSearchData = () => {
+    const context = useContext(searchDataProvider)
+
+    if (!context) {
+        throw new Error(`searchDataProvider is must inside useSearchData`)
     }
 
     return context

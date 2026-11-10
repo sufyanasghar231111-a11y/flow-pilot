@@ -1,5 +1,5 @@
 "use client"
-import { RiCalendarLine, RiDashboardLine, RiHistoryLine, RiKanbanView2, RiLogoutBoxRLine, RiNotification3Line, RiSettings3Line, RiTaskLine } from "@remixicon/react"
+import { RiCalendarLine, RiChat1Line, RiDashboardLine, RiHistoryLine, RiKanbanView2, RiLogoutBoxRLine, RiNotification3Line, RiSettings3Line, RiTaskLine } from "@remixicon/react"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
 import logo3 from '@/assets/icons/logo3.png'
@@ -36,6 +36,11 @@ export default function UserLeftSide() {
             name: 'Activity',
             link: '/user/activity',
             icon: RiHistoryLine
+        },
+        {
+            name:"Messenger",
+            link:'/user/messenger',
+            icon: RiChat1Line
         },
         {
             name: 'Notifications',
@@ -77,7 +82,7 @@ export default function UserLeftSide() {
                     })
                 }
             </div>
-            <footer className="pt-30 px-2">
+            <footer className="pt-17 px-2">
                 <button onClick={handleLogout} type="button" className="w-full flex items-center gap-5 px-5.5 py-2.5 text-[15px] text-gray-400 hover:bg-white/5 hover:text-white border border-transparent rounded-md transition-colors">
                     <RiLogoutBoxRLine className="w-5 h-5 " /> <h1>Logout</h1>
                 </button>

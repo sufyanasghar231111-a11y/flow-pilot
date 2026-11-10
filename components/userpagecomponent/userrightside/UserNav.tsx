@@ -2,11 +2,12 @@
 import { Names } from "@/components/nameComponent/Names"
 import { useAuth } from "@/contexts/authContext/AuthContext"
 import { RiMessage2Line, RiNotification2Line, RiSearch2Line } from "@remixicon/react"
-import { useUserSearch } from "@/contexts/searchcontext/userSearchContext"
+import { useSearchData, useUserSearch } from "@/contexts/searchcontext/userSearchContext"
 import { useRouter } from "next/navigation"
 
 export default function UserNav() {
-    const { setOpenSearchModal, setSearchInput, searchInput } = useUserSearch()
+    const { setOpenSearchModal } = useUserSearch()
+    const { setSearchInput, searchInput } = useSearchData()
     const { user } = useAuth()
 
     const router = useRouter()

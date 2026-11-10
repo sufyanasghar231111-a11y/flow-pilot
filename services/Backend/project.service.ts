@@ -554,17 +554,26 @@ export const projectService = {
                     projectId: projectid,
                     teamMemberId: teamMember.id,
                 },
-                include: {
-                    user: true,
+                select: {
+                    user: {
+                        select: {
+                            user: {
+                                select: {
+                                    id: true
+                                }
+                            }
+                        }
+                    },
                     project: true
-                }
+                },
+
             }
         )
 
         await prisma.notification.create({
             data: {
                 adminId: admin.userId,
-                userId: addMember.user.userId,
+                userId: addMember.user.user.id,
                 title: 'Project Membership Added',
                 message: `You are now a member of "${addMember.project.name}". You can view project details and collaborate with your team`,
                 type: "ADD_PROJECT_MEMBER",
@@ -572,6 +581,71 @@ export const projectService = {
             }
         }
         )
+
+        const findConversation = await prisma.conversation.findFirst(
+            {
+                where: {
+                    projectId: addMember.project.id
+                }
+            }
+        )
+
+        if (!findConversation) {
+
+            const createConversation = await prisma.conversation.create(
+                {
+                    data: {
+                        projectId: addMember.project.id,
+                        conversationScope: 'PROJECT',
+                        participantsType: 'GROUP'
+                    }
+                }
+            )
+
+            await prisma.conversationMember.upsert({
+                where: {
+                    conversationId_userId: {
+                        conversationId: createConversation.id,
+                        userId: admin.userId
+                    }
+                },
+                update: {},
+                create: {
+                    conversationId: createConversation.id,
+                    userId: admin.userId
+                }
+            })
+
+            await prisma.conversationMember.upsert({
+                where: {
+                    conversationId_userId: {
+                        conversationId: createConversation.id,
+                        userId: addMember.user.user.id
+                    }
+                },
+                update: {},
+                create: {
+                    conversationId: createConversation.id,
+                    userId: addMember.user.user.id
+                }
+            })
+
+        } else {
+
+            await prisma.conversationMember.upsert({
+                where: {
+                    conversationId_userId: {
+                        conversationId: findConversation.id,
+                        userId: addMember.user.user.id
+                    }
+                },
+                update: {},
+                create: {
+                    conversationId: findConversation.id,
+                    userId: addMember.user.user.id
+                }
+            })
+        }
 
         return addMember
     },

@@ -2,13 +2,12 @@
 
 import { removeAccessToken, setAccessToken } from "@/libs/axios/accessTokenGeneration";
 import { loginApi, logoutApi, profileImageApi, refreshToken, registerApi, updateAdminProfile } from "@/services/Frontend/authApi";
-import { timeZoneApi } from "@/services/Frontend/settingsApi";
+import socket from "@/socket/socket";
 import { userType } from "@/types/usertype";
 import { tryCatch } from "@/utils/tryCatch";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import React, { createContext, ReactNode, useContext, useEffect, useState } from "react";
-
 
 
 type authUser = {
@@ -106,6 +105,22 @@ export function AuthContext({ children }: { children: ReactNode }) {
             [e.target.name]: e.target.value
         }))
     }
+
+    useEffect(() => {
+        if (!user?.id) return
+
+        socket.connect()
+        socket.on('connect', () => {
+            console.log("Connected:", socket.id);
+        })
+        socket.emit('user-id', user.id)
+
+        return () => {
+            socket.off('connect')
+            socket.disconnect()
+        }
+
+    }, [user?.id])
 
     async function profileImage() {
         const [res, error] = await tryCatch(profileImageApi())
