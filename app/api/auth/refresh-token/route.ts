@@ -68,6 +68,8 @@ export async function GET(request: NextRequest) {
 
     }
     catch (err) {
+        console.log(err);
+        
         const message = err instanceof Error ? err.message : 'Something Went Wrong'
 
         return Response.json(

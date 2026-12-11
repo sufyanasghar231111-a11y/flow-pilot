@@ -30,7 +30,7 @@ model User {
   userNotification   Notification[]  @relation("userNotification")   
   adminNotification  Notification[]  @relation("adminNotification")
   senders            ChatNotification[] @relation("senders")
-  receivers          ChatNotification[] @relation("receivers")
+  receivers          NotificationReceiver[] 
   conversationMember ConversationMember[]
   messageRead        MessageRead[]
   message            Message[]     
@@ -270,17 +270,27 @@ model MessageRead {
 model ChatNotification {
   id               String          @id @default(cuid())
   senderId         String
-  receiverId       String
   conversationId   String
   messageId        String
 
   createdAt        DateTime        @default(now())
-  isRead           Boolean         @default(false)
 
   sender           User            @relation("senders", fields:[senderId], references:[id])
-  receiver         User            @relation("receivers", fields:[receiverId], references:[id])
   conversation     Conversation    @relation(fields:[conversationId], references:[id])
   message          Message         @relation(fields:[messageId], references:[id])
+
+  notification     NotificationReceiver[]
+  
+}
+
+model NotificationReceiver {
+  id               String          @id @default(cuid())
+  receiverId       String
+  notificationId   String
+  isRead           Boolean         @default(false)
+
+  notification     ChatNotification @relation( fields: [notificationId], references: [id])
+  receiver         User            @relation( fields:[receiverId], references:[id])
 
   @@index([receiverId, isRead])
 }

@@ -26,12 +26,27 @@ export default function SingleConversation() {
 
         if (!id || user?.role !== 'USER') return
 
-        socket.emit('join-conversation', id)
+        const conversationId = String(id)
+
+        const join = () => {
+            socket.emit("user-id", user?.id, (ok: boolean) => {
+                if (ok) socket.emit('join-conversation', conversationId)
+            })
+        }
+
+        socket.on('connect', join)
+
+        if (socket.connected) {
+            join()
+        }
 
         return () => {
-            socket.emit("leave-conversation", id)
+            socket.off('connect', join)
+            if (socket.connected) {
+                socket.emit("leave-conversation", conversationId)
+            }
         }
-    }, [id, user?.role])
+    }, [id, user?.id, user?.role])
 
     useEffect(() => {
         if (!id || user?.role !== 'USER') return

@@ -1,6 +1,7 @@
 import { Names } from "@/components/nameComponent/Names"
 import { useAuth } from "@/contexts/authContext/AuthContext"
 import { useAppDispatch, useAppSelector } from "@/hooks/reduxhooks"
+import NotificationDetailModal from "@/modals/NotificationDetailModal"
 import socket from "@/socket/socket"
 import { updateReadMessage } from "@/store/slices/ChatSlice"
 import { getMessageThunk, readMessageThunk } from "@/store/thunks/chatThunk"
@@ -124,7 +125,7 @@ export default function UserChat() {
 
     useEffect(() => {
         function handleTypingIndicator({ conversationId, find, typing }: { conversationId: string, find: UserType, typing: boolean }) {
-            if (!conversationId ) return
+            if (!conversationId) return
             if (find.id === user?.id) return
             setTyping(typing)
             setTypingUser(find.username)
@@ -138,7 +139,11 @@ export default function UserChat() {
         }
     }, [user?.id])
 
+    const [openDetail, setOpenDetail] = useState<null | string>(null)
 
+    function handleOpenDetail(id: string) {
+        setOpenDetail(prev => prev === id ? null : id)
+    }
 
     return (
         <div ref={scrollRef} className=" flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
@@ -157,11 +162,12 @@ export default function UserChat() {
                                             <div className="flex max-w-[80%] items-end gap-2 group">
 
                                                 <div className="max-w-[280px] rounded-2xl rounded-tr-sm bg-blue-500/20 px-3 py-2.5 text-gray-200">
-                                                    <div className="flex items-center justify-between ">
+                                                    <div className="flex items-center justify-between relative">
                                                         <p className="break-words whitespace-pre-wrap text-sm leading-5">
                                                             {elem.content}
                                                         </p>
-                                                        <RiMoreLine className="hidden group-hover:flex rotate-90 w-4 h-4 cursor-pointer " />
+                                                        <RiMoreLine onClick={() => { handleOpenDetail(elem.id) }} className="opacity-0 group-hover:opacity-100 rotate-90 w-4 h-4 cursor-pointer text-gray-300" />
+                                                        <NotificationDetailModal openDetail={openDetail} elem={elem} />
                                                     </div>
 
                                                     <div className=" flex items-center justify-end gap-1 pt-0.5 text-[10px] text-gray-400">
@@ -176,7 +182,7 @@ export default function UserChat() {
                                                             elem.sender.pfp ? (
                                                                 // eslint-disable-next-line @next/next/no-img-element
                                                                 <img
-                                                                    src={supabasePublicUrl(elem.sender.pfp)}
+                                                                    src={user.pfp || supabasePublicUrl(elem.sender.pfp)}
                                                                     className="h-full w-full object-cover"
                                                                     alt="User-img"
                                                                 />
@@ -189,13 +195,6 @@ export default function UserChat() {
 
                                                     }
 
-                                                </div>
-                                                <div>
-                                                    {elem.messageRead?.map((elem) => {
-                                                        return <div key={elem?.id}>
-                                                            {elem?.user?.username}
-                                                        </div>
-                                                    })}
                                                 </div>
                                             </div>
                                         </div>

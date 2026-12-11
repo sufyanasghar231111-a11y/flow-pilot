@@ -19,3 +19,11 @@ export const getMessageApi = (conversationId: string) => {
 export const ReadMessagepi = (conversationId: string) => {
     return api.post(`/message/read-message/${conversationId}`)
 }
+
+export const chatNotificationApi = () => {
+    return api.get(`/message/get-notification`)
+}
+
+export const markAllReadApi = (conversationId: string) => {
+    return api.patch(`/message/read-notification/${conversationId}`)
+}

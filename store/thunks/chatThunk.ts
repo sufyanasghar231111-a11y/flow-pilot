@@ -1,4 +1,4 @@
-import { allConversationApi, getMessageApi, messageCreate, ReadMessagepi, singleConversationApi } from "@/services/Frontend/chatApi";
+import { allConversationApi, chatNotificationApi, getMessageApi, markAllReadApi, messageCreate, ReadMessagepi, singleConversationApi } from "@/services/Frontend/chatApi";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 
 
@@ -46,5 +46,21 @@ export const readMessageThunk = createAsyncThunk(
     async (conversationid: string) => {
         const res = await ReadMessagepi(conversationid)
         return res.data.readMessage
+    }
+)
+
+export const chatNotificationThunk = createAsyncThunk(
+    '/message/chat-notification',
+    async () => {
+        const res = await chatNotificationApi()
+        return res.data.getNotification
+    }
+)
+
+export const chatNotificationReadThunk = createAsyncThunk(
+    '/message/read-chat-notification',
+    async (conversationid: string) => {
+        const res = await markAllReadApi(conversationid)
+        return res.data.readNotification
     }
 )

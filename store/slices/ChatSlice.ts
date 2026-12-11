@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit"
-import { getConversatioThunk, getMessageThunk, readMessageThunk, sendMessageThunk, singleConversationThunk } from "../thunks/chatThunk"
+import { chatNotificationReadThunk, chatNotificationThunk, getConversatioThunk, getMessageThunk, readMessageThunk, sendMessageThunk, singleConversationThunk } from "../thunks/chatThunk"
 import { ReadRecord } from "@/components/userpagecomponent/userrightside/messenger/UserChat"
 
 type ConversationMember = {
@@ -77,7 +77,24 @@ type MessageType = {
     receiver: Receiver[]
 }
 
-
+export type NotificationType = {
+    id: string,
+    conversationId: string,
+    createdAt: string,
+    conversation: {
+        participantsType: string,
+        conversationScope: string,
+        project: {
+            name: string
+        },
+    }
+    message: {
+        sender: {
+            username: string
+        },
+        content: true
+    }
+}
 
 interface InitialState {
     getConversation: ConversationType[],
@@ -95,7 +112,9 @@ interface InitialState {
     messengerTab: string,
     readCount: ReadMessage[]
     readLoading: boolean,
-    readError: null | string
+    readError: null | string,
+    getNotification: NotificationType[],
+    notificalModal: boolean
 }
 
 const initialState: InitialState = {
@@ -117,7 +136,9 @@ const initialState: InitialState = {
     messengerTab: 'All',
     readCount: [],
     readLoading: false,
-    readError: null
+    readError: null,
+    getNotification: [],
+    notificalModal: false
 }
 
 export const getConversationSlice = createSlice({
@@ -325,12 +346,86 @@ export const readAllMessage = createSlice(
     }
 )
 
+export const chatNotification = createSlice(
+    {
+        name: 'chat-notification',
+        initialState,
+        reducers: {
+            getChatNotification: (state, action) => {
+                const exist = state.getNotification.some(notification => notification.id === action.payload.id)
+                if (!exist) {
+                    state.getNotification.push(action.payload)
+                }
+            }
+        },
+        extraReducers: (builder) => {
+            builder
+                .addCase(chatNotificationThunk.pending, (state) => {
+
+                })
+                .addCase(chatNotificationThunk.fulfilled, (state, action) => {
+                    state.getNotification = action.payload
+                })
+                .addCase(chatNotificationThunk.rejected, (state, action) => {
+
+                })
+                .addCase(chatNotificationReadThunk.fulfilled, (state, action) => {
+                    state.getNotification = state.getNotification.map((elem) => elem.conversationId === action.payload.id ?
+                        {
+                            ...elem, ...action.payload
+                        } : elem
+                    )
+                })
+        }
+    }
+)
+
+export const notificationModal = createSlice(
+    {
+        name: "Notification-modal",
+        initialState,
+        reducers: {
+            setNotificationModal: (state, action) => {
+                state.notificalModal = action.payload
+            }
+        }
+    }
+)
+
+export const notificalRead = createSlice(
+    {
+        name: "all-notification-read",
+        initialState,
+        reducers: {},
+        extraReducers: (builder) => {
+            builder
+                .addCase(chatNotificationReadThunk.pending, () => {
+
+                })
+                .addCase(chatNotificationReadThunk.fulfilled, (state, action) => {
+                    state.getNotification = state.getNotification.map((elem) => elem.conversationId === action.payload.id ?
+                        {
+                            ...elem, ...action.payload
+                        } : elem
+                    )
+                })
+                .addCase(chatNotificationReadThunk.rejected, () => {
+
+                })
+        }
+    }
+)
+
 export const { setMessageInput } = messageInputSlice.actions
 export const { receiveMessage, getMessages, updateReadMessage } = getMessage.actions
 export const { setMessengerTab } = customMessengerTab.actions
+export const { setNotificationModal } = notificationModal.actions
+export const { getChatNotification } = chatNotification.actions
 export const getConversationReducer = getConversationSlice.reducer
 export const singleConversationReducer = singleConversationSlice.reducer
 export const createMessageReducer = createMessage.reducer
 export const getMessageReducer = getMessage.reducer
 export const messageInputReducer = messageInputSlice.reducer
 export const customMessengerReducer = customMessengerTab.reducer
+export const chatNotificationReducer = chatNotification.reducer
+export const notificationModalReducer = notificationModal.reducer

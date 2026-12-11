@@ -1,8 +1,10 @@
 "use client"
 
+import { useAppDispatch } from "@/hooks/reduxhooks";
 import { removeAccessToken, setAccessToken } from "@/libs/axios/accessTokenGeneration";
 import { loginApi, logoutApi, profileImageApi, refreshToken, registerApi, updateAdminProfile } from "@/services/Frontend/authApi";
 import socket from "@/socket/socket";
+import { getChatNotification, NotificationType } from "@/store/slices/ChatSlice";
 import { userType } from "@/types/usertype";
 import { tryCatch } from "@/utils/tryCatch";
 import axios from "axios";
@@ -98,6 +100,7 @@ export function AuthContext({ children }: { children: ReactNode }) {
     const [pfpSize, setPfpSize] = useState(false)
     const [pfpType, setPfpType] = useState(false)
     const [alreadyExist, setAlreadyExist] = useState(false)
+    const dispatch = useAppDispatch()
 
     function handleChangeLogin(e: { target: { name: string; value: string; }; }) {
         setLogin(prev => ({
@@ -109,18 +112,45 @@ export function AuthContext({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (!user?.id) return
 
-        socket.connect()
+        const identify = () => socket.emit('user-id', user.id)
+
         socket.on('connect', () => {
-            console.log("Connected:", socket.id);
+            console.log("Connected:", socket.id)
+            identify()
         })
-        socket.emit('user-id', user.id)
+
+        if (socket.connected) {
+            identify()
+        } else {
+            socket.connect()
+        }
 
         return () => {
-            socket.off('connect')
+            socket.off('connect', identify)
             socket.disconnect()
         }
 
     }, [user?.id])
+
+    useEffect(() => {
+        if (!user?.id) return
+        function SendNotification(notification: NotificationType) {
+            dispatch(getChatNotification(notification))
+            const audio = new Audio("/sound/notification.mp3");
+            audio.play()
+                .then(() => { console.log('Notification Play') })
+                .catch((error) => {
+                    console.log("Sound playback blocked:", error);
+                })
+        }
+
+        socket.on('receive:notification', SendNotification)
+
+        return () => {
+            socket.off('receive:notification', SendNotification)
+        }
+
+    }, [dispatch, user?.id])
 
     async function profileImage() {
         const [res, error] = await tryCatch(profileImageApi())
@@ -219,6 +249,14 @@ export function AuthContext({ children }: { children: ReactNode }) {
     }, [])
 
     async function handleLogout() {
+
+        socket.emit('logout', (response: { success: true }) => {
+            if (!response.success) {
+                console.log('Socket Login Clean Failed')
+                return
+            }
+        })
+
         try {
             await logoutApi()
         }
@@ -229,7 +267,7 @@ export function AuthContext({ children }: { children: ReactNode }) {
             setAccessToken(null)
             removeAccessToken()
             setUser(null)
-            router.replace('/')
+            router.replace('/auth/login')
         }
     }
 

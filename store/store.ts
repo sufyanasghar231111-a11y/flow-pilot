@@ -8,7 +8,7 @@ import { PfpReducer } from "./slices/PfpSlice";
 import { searchInputReducer, searchModalReducer, searchPageReducer, themeReducer } from "./slices/ThemeSlice";
 import { activityCustomTabReducer, recentActivityReducer, singleTaskReducer, totalStatReducer, updateModalReducer, updateTaskReducer, userAllDataReducer } from "./slices/userSlice";
 import { getNotificationReducer, markAllReadReducer, singleMarkReducer, deleteSingleNotificationReducer, notificationTabReducer } from "./slices/userNotificationSlice";
-import { createMessageReducer, customMessengerReducer, getConversationReducer, getMessageReducer, messageInputReducer, singleConversationReducer } from "./slices/ChatSlice";
+import { chatNotification, chatNotificationReducer, createMessageReducer, customMessengerReducer, getConversationReducer, getMessageReducer, messageInputReducer, notificationModalReducer, singleConversationReducer } from "./slices/ChatSlice";
 
 export const store = configureStore({
     reducer: {
@@ -51,7 +51,9 @@ export const store = configureStore({
         createMessage: createMessageReducer,
         messageInput: messageInputReducer,
         getMessage: getMessageReducer,
-        customMessenger: customMessengerReducer
+        customMessenger: customMessengerReducer,
+        chatNotification: chatNotificationReducer,
+        notificationModal: notificationModalReducer
     }
 })
 

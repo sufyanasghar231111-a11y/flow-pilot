@@ -4,6 +4,9 @@ import { useAuth } from "@/contexts/authContext/AuthContext"
 import { RiMessage2Line, RiNotification2Line, RiSearch2Line } from "@remixicon/react"
 import { useSearchData, useUserSearch } from "@/contexts/searchcontext/userSearchContext"
 import { useRouter } from "next/navigation"
+import NotificationModal from "@/modals/NotificationModal"
+import { useAppDispatch, useAppSelector } from "@/hooks/reduxhooks"
+import { setNotificationModal } from "@/store/slices/ChatSlice"
 
 export default function UserNav() {
     const { setOpenSearchModal } = useUserSearch()
@@ -11,6 +14,8 @@ export default function UserNav() {
     const { user } = useAuth()
 
     const router = useRouter()
+    const dispatch = useAppDispatch()
+    const { getNotification } = useAppSelector((state) => state.chatNotification)
 
     function handleSubmit(e: { preventDefault: () => void }) {
         e.preventDefault()
@@ -30,9 +35,13 @@ export default function UserNav() {
                         <input onChange={(elem) => { setSearchInput(elem.target.value) }} value={searchInput} type="text" placeholder="Search Anthing..." className="outline-0 text-[14px] w-full" />
                     </div>
                 </form>
-                <div className="flex items-center gap-6 ">
-                    <RiNotification2Line className="w-5 h-5 text-[#A1A7B8] hover:text-[#E5E7EB]" />
-                    <RiMessage2Line className="w-5 h-5 text-[#A1A7B8] hover:text-[#E5E7EB]" />
+                <div className="flex items-center gap-6 relative">
+                    <RiNotification2Line className="w-6 h-6 text-[#A1A7B8] hover:text-[#E5E7EB]" />
+                    <RiMessage2Line onClick={() => { dispatch(setNotificationModal(true)) }} className="w-6 h-6 text-[#A1A7B8] hover:text-[#E5E7EB]" />
+                    <div className="w-4 h-4 bg-blue-500 rounded-full text-xs absolute flex items-center justify-center left-13 top-3">
+                        {getNotification?.length || 0}
+                    </div>
+                    <NotificationModal />
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-9 rounded-full overflow-hidden relative">
                             {

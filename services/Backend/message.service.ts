@@ -1,5 +1,6 @@
 import { getAuthUser } from "@/libs/auth/auth";
 import prisma from "@/libs/db";
+import redis from "@/libs/redis";
 import { AppError } from "@/utils/AppError";
 import { NextRequest } from "next/server";
 
@@ -67,6 +68,83 @@ export class MessagerService {
                 message: createMessage
             })
         })
+
+        const activeUser = await redis.smembers(
+            `conversation:${findConversation.id}:active`
+        )
+
+        const activeSetUser = new Set(activeUser.filter(Boolean))
+
+        const notInConversation = receiver.filter((elem) => !activeSetUser.has(elem.userId))
+
+        if (notInConversation.length > 0) {
+
+            const notification = await prisma.chatNotification.create(
+                {
+                    data: {
+                        senderId: user.userId,
+                        conversationId: findConversation.id,
+                        messageId: createMessage.id,
+                        notification: {
+                            create: notInConversation.map((elem) => ({
+                                receiverId: elem.userId
+                            }))
+                        }
+                    },
+                    include: {
+                        conversation: {
+                            select: {
+                                id: true,
+                                participantsType: true,
+                                conversationScope: true,
+                                project: {
+                                    select: {
+                                        name: true,
+                                    }
+                                },
+                                team: {
+                                    select: {
+                                        id: true,
+                                    }
+                                },
+                            }
+                        },
+                        message: {
+                            select: {
+                                id: true,
+                                sender: {
+                                    select: {
+                                        username: true,
+                                    }
+                                },
+                                content: true,
+                                createdAt: true,
+                            }
+                        },
+                        notification: {
+                            select: {
+                                isRead: true,
+                            }
+                        }
+                    }
+
+                }
+            )
+
+            console.log(notification);
+
+
+            await fetch('http://localhost:4000/internal/notification', {
+                method: 'POST',
+                headers: {
+                    "Content-Type": 'application/json'
+                },
+                body: JSON.stringify({
+                    notification,
+                    receiverId: notInConversation.map(elem => elem.userId)
+                })
+            })
+        }
 
         return {
             createMessage,
@@ -146,16 +224,16 @@ export class MessagerService {
                         }
                     },
                     createdAt: true,
-                    messageRead:{
-                        select:{
-                            user:{
-                                select:{
-                                    username:true,
-                                    id:true,
+                    messageRead: {
+                        select: {
+                            user: {
+                                select: {
+                                    username: true,
+                                    id: true,
                                 }
                             },
-                            id:true,
-                            readAt:true
+                            id: true,
+                            readAt: true
                         }
                     }
                 },
@@ -187,17 +265,17 @@ export class MessagerService {
             {
                 where: {
                     id: conversationid,
-                    conversationMember:{
-                        some:{
-                            userId:user.userId
+                    conversationMember: {
+                        some: {
+                            userId: user.userId
                         }
                     }
                 },
                 include: {
                     message: {
-                        where:{
-                            senderId:{
-                                not:user.userId
+                        where: {
+                            senderId: {
+                                not: user.userId
                             }
                         }
                     }
@@ -220,6 +298,89 @@ export class MessagerService {
         )
 
         return readMessage
+    }
+
+    static async getNotification(request: NextRequest) {
+        const user = await getAuthUser(request)
+
+        const getNotification = await prisma.chatNotification.findMany(
+            {
+                where: {
+                    senderId: {
+                        not: user.userId
+                    },
+                    notification: {
+                        some: {
+                            receiverId: user.userId,
+                            isRead: false
+                        },
+                    },
+
+                },
+                orderBy: {
+                    createdAt: 'desc'
+                },
+                include: {
+                    conversation: {
+                        select: {
+                            id: true,
+                            participantsType: true,
+                            conversationScope: true,
+                            project: {
+                                select: {
+                                    name: true,
+                                }
+                            },
+                            team: {
+                                select: {
+                                    id: true,
+                                }
+                            },
+                        }
+                    },
+                    message: {
+                        select: {
+                            id: true,
+                            sender: {
+                                select: {
+                                    username: true,
+                                }
+                            },
+                            content: true,
+                            createdAt: true,
+                        }
+                    },
+                    notification: {
+                        select: {
+                            isRead: true,
+                        }
+                    }
+                }
+            }
+        )
+
+        return getNotification
+    }
+
+    static async readNotification(request: NextRequest, conversationId: string) {
+        const user = await getAuthUser(request)
+
+        const readNotification = await prisma.notificationReceiver.updateMany(
+            {
+                where: {
+                    receiverId: user.userId,
+                    isRead: false,
+                    notification: {
+                        conversationId
+                    }
+                },
+                data: {
+                    isRead: true
+                }
+            }
+        )
+
+        return readNotification
     }
 
 }

@@ -4,6 +4,7 @@ import { Server } from "socket.io";
 import { createServer } from "http";
 import { SetIO } from "@/utils/socket";
 import prisma from "@/libs/db";
+import redis from '@/libs/redis';
 
 const httpServer = createServer(async (req, res) => {
 
@@ -34,9 +35,56 @@ const httpServer = createServer(async (req, res) => {
         return
     }
 
+    if (req.method === 'POST' && req.url === '/internal/notification') {
+        try {
+            let body = ""
+
+            for await (const chunk of req) {
+                body += chunk
+            }
+
+            const { notification, receiverId } = JSON.parse(body)
+
+            console.log("Receiver:", receiverId);
+
+            if (!notification || !receiverId) {
+                res.writeHead(500, {
+                    "Content-Type": "application/json"
+                })
+
+                res.end(JSON.stringify({
+                    success: false,
+                    message: 'Notification and receiverId are required'
+                }));
+
+                return
+            }
+
+            const room = receiverId.map((id: string) => `user:${id}`)
+
+            io.to(room).emit('receive:notification', JSON.stringify(notification))
+
+            res.writeHead(200, {
+                "Content-Type": "application/json"
+            })
+
+            res.end(JSON.stringify({ success: true }))
+
+        }
+        catch (err) {
+            console.log(err);
+            res.writeHead(500)
+            res.end('Internal Server Error')
+
+        }
+
+        return
+    }
+
     res.writeHead(404)
     res.end("Not Found")
 })
+
 
 const io = new Server(httpServer, {
     cors: {
@@ -49,14 +97,25 @@ const io = new Server(httpServer, {
 io.on('connection', (socket) => {
     console.log(`user connected: ${socket.id}`);
 
-    socket.on('user-id', (id) => {
+    const joinedConversations = new Set<string>()
+
+    socket.on('user-id', (id, ack?: (ok: boolean) => void) => {
         console.log(`user id: ${id}`);
+
+        if (!id) {
+            ack?.(false)
+            return
+        }
         socket.data.userId = id
+
+        socket.join(`user:${id}`)
+        ack?.(true)
     })
 
     socket.on('join-conversation', async (conversationId) => {
+        const userId = socket.data.userId
 
-        if (!conversationId) return
+        if (!conversationId || !userId) return
 
         const findMember = await prisma.conversationMember.findFirst(
             {
@@ -70,14 +129,40 @@ io.on('connection', (socket) => {
         if (!findMember) {
             return
         }
+
+        if (!userId) {
+            console.log("Missing authenticated user ID");
+            return;
+        }
+
+        await redis.sadd(
+            `conversation:${conversationId}:user:${userId}:socket`,
+            socket.id
+        )
+
+        await redis.sadd(
+            `conversation:${conversationId}:active`,
+            userId
+        )
 
         console.log(`Join-conversation: ${conversationId}`);
         await socket.join(`conversation:${conversationId}`)
 
+        console.log("JOIN DEBUG:", {
+            userId,
+            socketId: socket.id,
+            conversationId,
+            activeUsers: await redis.smembers(
+                `conversation:${conversationId}:active`
+            )
+        });
+
+        joinedConversations.add(conversationId)
     })
 
     socket.on('leave-conversation', async (conversationId) => {
-        if (!conversationId) return
+        const userId = socket.data.userId
+        if (!conversationId || !userId) return
 
         const findMember = await prisma.conversationMember.findFirst(
             {
@@ -92,8 +177,30 @@ io.on('connection', (socket) => {
             return
         }
 
+        const socketKey = `conversation:${conversationId}:user:${userId}:socket`
+
+        await redis.srem(
+            socketKey,
+            socket.id
+        )
+
         console.log(`Leave-conversation: ${conversationId}`);
         await socket.leave(`conversation:${conversationId}`)
+
+        console.log("LEAVE DEBUG:", {
+            userId,
+            socketId: socket.id,
+            conversationId
+        });
+
+        joinedConversations.delete(conversationId)
+
+        const remainingSocket = await redis.scard(`conversation:${conversationId}:user:${userId}:socket`)
+
+        if (remainingSocket === 0) {
+            await redis.srem(`conversation:${conversationId}:active`, userId)
+            await redis.del(socketKey)
+        }
     })
 
     socket.on('is:read', async ({ conversationId }) => {
@@ -131,21 +238,21 @@ io.on('connection', (socket) => {
         io.to(room).emit('user-read', { updatedConversationId: conversationId, readRecord })
     })
 
-    socket.on('is:typing', async({ conversationId, typing }) => {
+    socket.on('is:typing', async ({ conversationId, typing }) => {
         if (!conversationId) return
         const userId = socket.data.userId
 
         const find = await prisma.user.findFirst(
             {
-                where:{
-                    id:userId
+                where: {
+                    id: userId
                 },
-                select:{
-                    id:true,
-                    username:true
+                select: {
+                    id: true,
+                    username: true
                 }
             }
-        )        
+        )
 
         io.to(`conversation:${conversationId}`).emit('user-typing', {
             conversationId,
@@ -154,7 +261,53 @@ io.on('connection', (socket) => {
         })
     })
 
-    socket.on('disconnect', () => {
+    socket.on('logout', async (callback) => {
+
+        const userId = socket.data.userId
+
+        if (!userId) return callback?.({ success: false })
+
+        for (const conversationId of joinedConversations) {
+
+            const socketKey = `conversation:${conversationId}:user:${userId}:socket`
+
+            await redis.srem(socketKey, socket.id)
+
+            const remainingSocket = await redis.scard(socketKey)
+            if (remainingSocket === 0) {
+                await redis.srem(`conversation:${conversationId}:active`, userId)
+                await redis.del(socketKey)
+            }
+
+            await socket.leave(`conversation:${conversationId}`)
+
+        }
+
+        joinedConversations.clear()
+
+        await socket.leave(`user:${userId}`)
+
+        callback({ success: true })
+    })
+
+    socket.on('disconnect', async () => {
+
+        const userId = socket.data.userId
+
+        for (const conversationId of joinedConversations) {
+
+            const socketKey = `conversation:${conversationId}:user:${userId}:socket`
+
+            await redis.srem(socketKey, socket.id)
+
+            const remainingSocket = await redis.scard(socketKey)
+            console.log("Remaining sockets:", remainingSocket);
+            if (remainingSocket === 0) {
+                await redis.srem(`conversation:${conversationId}:active`, userId)
+                await redis.del(socketKey)
+            }
+        }
+        console.log("User ID:", socket.data.userId);
         console.log(`user disconnected: ${socket.id}`);
     })
 })

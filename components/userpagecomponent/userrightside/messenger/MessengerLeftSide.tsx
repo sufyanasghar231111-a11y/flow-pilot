@@ -2,7 +2,7 @@
 import { useAuth, useLogin } from "@/contexts/authContext/AuthContext"
 import { useAppDispatch, useAppSelector } from "@/hooks/reduxhooks"
 import { setMessengerTab } from "@/store/slices/ChatSlice"
-import { getConversatioThunk, readMessageThunk } from "@/store/thunks/chatThunk"
+import { chatNotificationReadThunk, getConversatioThunk, readMessageThunk } from "@/store/thunks/chatThunk"
 import { TimeZone } from "@/utils/TimeAgo"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -19,6 +19,7 @@ export default function MessengerLeftSide() {
     }, [authReady, dispatch, user?.role])
     const { getConversation } = useAppSelector((state) => state.getConversation)
     const { messengerTab } = useAppSelector((state) => state.customMessenger)
+    const { getNotification } = useAppSelector((state) => state.chatNotification)
 
     const filterData = getConversation.filter(elem => {
         if (messengerTab === 'All') return true
@@ -71,7 +72,9 @@ export default function MessengerLeftSide() {
                 <div className="">
                     {
                         filterData.map((elem, index) => {
-                            return <div onClick={() => { dispatch(readMessageThunk(elem.id)) }}
+                            return <div onClick={() => { dispatch(readMessageThunk(elem.id))
+                                dispatch(chatNotificationReadThunk(elem.id))
+                             }}
                                 key={elem.id}
                                 className={`p-3 border-b border-[#252938] ${pathName === `/user/messenger/${elem.id}` ? 'bg-blue-500/10' : 'hover:bg-gray-700/50 transition-colors'}  ${index === 0 ? 'rounded-t-md' : ''
                                     } `}
@@ -112,12 +115,16 @@ export default function MessengerLeftSide() {
                                                 <span key={elem.id}><TimeZone time={elem.createdAt} timeZone={user?.timeZone ?? 'Asia/Karachi'} dateFormat={user?.dateFormat ?? 'YYYY-MM-DD'} /></span>
                                             ))}
                                         </span>
-
-                                        <span className="w-5 h-5 rounded-full text-[11px] font-medium bg-blue-600 text-white flex items-center justify-center">
-                                            2
-                                        </span>
+                                        {
+                                            getNotification?.length > 0 && (
+                                                <span className="w-5 h-5 rounded-full text-[11px] font-medium bg-blue-600 text-white flex items-center justify-center">
+                                                    {getNotification?.length || 0}
+                                                </span>
+                                            )
+                                        }
                                     </div>
                                 </Link>
+                                
                             </div>
                         })
                     }
